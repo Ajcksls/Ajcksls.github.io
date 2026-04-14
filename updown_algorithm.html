@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Up & Down 알고리즘 대결</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;800&family=Fira+Code:wght@500&display=swap');
+        
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            min-height: 100vh;
+        }
+
+        .cyber-card {
+            background: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+            border: 1px solid #e2e8f0;
+            overflow: hidden;
+        }
+
+        .algo-panel {
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .algo-panel.active {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .number-box {
+            font-family: 'Fira Code', monospace;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 3.5rem;
+            height: 3.5rem;
+            font-size: 1.5rem;
+            font-weight: 800;
+            border-radius: 1rem;
+            background: #f1f5f9;
+            color: #475569;
+            border: 2px solid #cbd5e1;
+            transition: all 0.3s;
+        }
+
+        .number-box.guessing {
+            background: #fef08a;
+            color: #b45309;
+            border-color: #f59e0b;
+            transform: scale(1.1);
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+        }
+
+        .number-box.eliminated {
+            background: #e2e8f0;
+            color: #94a3b8;
+            border-color: #cbd5e1;
+            opacity: 0.5;
+            text-decoration: line-through;
+        }
+
+        .number-box.success {
+            background: #a7f3d0;
+            color: #065f46;
+            border-color: #10b981;
+            transform: scale(1.2);
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.6);
+            animation: bounce 0.5s;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1.2); }
+            50% { transform: scale(1.4); }
+        }
+
+        .btn-custom {
+            transition: all 0.2s;
+        }
+        .btn-custom:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+        .btn-custom:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .bar-container {
+            height: 1.5rem;
+            background: #e2e8f0;
+            border-radius: 1rem;
+            overflow: hidden;
+            position: relative;
+        }
+        .bar-fill {
+            height: 100%;
+            border-radius: 1rem;
+            transition: width 0.5s ease-out;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        /* 숫자 입력 필드 스타일 */
+        .number-input {
+            font-family: 'Fira Code', monospace;
+            font-size: 2rem;
+            font-weight: 800;
+            width: 100%;
+            text-align: center;
+            background: #1e293b;
+            color: #f8fafc;
+            border: 2px solid #334155;
+            border-radius: 0.75rem;
+            padding: 0.5rem;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            -moz-appearance: textfield;
+        }
+        .number-input::-webkit-outer-spin-button,
+        .number-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .number-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+        }
+        .number-input.error {
+            border-color: #ef4444;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3);
+            animation: shake 0.3s;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+
+        /* ── 수직선 시각화 ── */
+        #bin-numberline-wrap {
+            margin-top: 1rem;
+            padding: 0.75rem 1rem;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            max-height: 280px;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        .nl-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1.6rem;
+            opacity: 0;
+            transform: translateY(6px);
+            animation: nlFadeIn 0.3s ease forwards;
+        }
+        @keyframes nlFadeIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .nl-step-badge {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.975rem;
+            font-weight: 700;
+            color: #0f172a;
+            min-width: 1.4rem;
+            text-align: right;
+        }
+
+        .nl-track {
+            position: relative;
+            flex: 1;
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+        }
+
+        /* 활성 범위 구간 */
+        .nl-active-range {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            background: #a5b4fc;
+            border-radius: 3px;
+            transition: all 0.4s ease;
+        }
+        .nl-active-range.found {
+            background: #6ee7b7;
+        }
+
+        /* 양 끝 눈금 — track 아래쪽 */
+        .nl-tick {
+            position: absolute;
+            top: auto;
+            bottom: -20px;
+            transform: translateX(-50%);
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #64748b;
+            white-space: nowrap;
+        }
+        .nl-tick.low  { color: #6366f1; }
+        .nl-tick.high { color: #6366f1; }
+        /* 겹칠 때도 동일하게 아래쪽 */
+        .nl-tick.below {
+            top: auto;
+            bottom: -20px;
+            color: #6366f1;
+        }
+
+        /* 중간값 마커 (화살표) — track 위쪽 */
+        .nl-mid-marker {
+            position: absolute;
+            top: -20px;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0px;
+        }
+        .nl-mid-label {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.6825rem;
+            font-weight: 800;
+            color: #f59e0b;
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 4px;
+            padding: 0 3px;
+            line-height: 1.4;
+            white-space: nowrap;
+        }
+        .nl-mid-label.found {
+            color: #059669;
+            background: #d1fae5;
+            border-color: #10b981;
+        }
+        .nl-mid-arrow {
+            width: 0;
+            height: 0;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-top: 5px solid #f59e0b;
+        }
+        .nl-mid-arrow.found {
+            border-top-color: #10b981;
+        }
+
+        /* 바깥쪽(제거된) 범위 */
+        .nl-dead-left, .nl-dead-right {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            background: #e2e8f0;
+            border-radius: 3px;
+        }
+        .nl-dead-left  { left: 0; }
+        .nl-dead-right { right: 0; }
+
+        /* 좌우 끝 눈금 (1, MAX_VAL) */
+        .nl-end-label {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.975rem;
+            font-weight: 700;
+            color: #94a3b8;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 pb-20">
+
+    <div class="max-w-5xl mx-auto">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-5xl font-extrabold text-slate-800 mb-4 tracking-tight">
+                ⬆️ Up & Down ⬇️<br><span class="text-blue-600 text-2xl md:text-3xl">탐색 알고리즘 대결</span>
+            </h1>
+            <p class="text-slate-500 text-lg">어떤 탐색 방법이 비밀 숫자를 가장 빨리 맞출 수 있을까요?</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            
+            <!-- 제어 패널 (설정) -->
+            <div class="lg:col-span-1 cyber-card p-6 bg-slate-50">
+                <h2 class="text-lg font-bold text-slate-800 mb-4 border-b-2 border-slate-200 pb-2 flex items-center gap-2">
+                    <span>⚙️</span> 게임 설정
+                </h2>
+
+                <!-- 1. 최댓값 설정 -->
+                <div class="mb-5">
+                    <label class="block text-sm font-bold text-slate-600 mb-2">1. 숫자 범위 (최댓값)</label>
+                    <div class="flex gap-2">
+                        <button onclick="setMaxValue(10)" id="btn-max-10" class="max-btn flex-1 py-2 bg-white border border-slate-300 rounded-lg font-bold text-slate-600 hover:bg-slate-100">10</button>
+                        <button onclick="setMaxValue(100)" id="btn-max-100" class="max-btn flex-1 py-2 bg-blue-500 border border-blue-600 rounded-lg font-bold text-white shadow-sm">100</button>
+                        <button onclick="setMaxValue(1000)" id="btn-max-1000" class="max-btn flex-1 py-2 bg-white border border-slate-300 rounded-lg font-bold text-slate-600 hover:bg-slate-100">1000</button>
+                    </div>
+                </div>
+
+                <!-- 2. 비밀 숫자 직접 입력 -->
+                <div class="mb-6">
+                    <label class="block text-sm font-bold text-slate-600 mb-2">2. 비밀 숫자 직접 입력</label>
+                    <div class="bg-slate-800 p-4 rounded-xl relative overflow-hidden">
+                        <p class="text-slate-400 text-xs font-bold mb-2 uppercase tracking-widest text-center">Secret Target</p>
+                        <input
+                            type="number"
+                            id="target-input"
+                            class="number-input"
+                            placeholder="?"
+                            min="1"
+                            oninput="onTargetInput()"
+                        />
+                        <p id="input-hint" class="text-slate-500 text-xs text-center mt-2">1 ~ <span id="hint-max">100</span> 사이 숫자를 입력하세요</p>
+                        <p id="input-error" class="text-red-400 text-xs text-center mt-1 hidden"></p>
+                    </div>
+                </div>
+
+                <!-- 속도 조절 -->
+                <div class="mb-6">
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-bold text-slate-600">애니메이션 속도</label>
+                    </div>
+                    <input type="range" id="speed-slider" min="1" max="10" value="5" class="w-full">
+                </div>
+
+                <!-- 실행 버튼 -->
+                <button onclick="startAllAlgorithms()" id="btn-start" class="btn-custom w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold py-4 rounded-xl shadow-lg flex justify-center items-center gap-2">
+                    <span>▶️</span> 대결 시작!
+                </button>
+            </div>
+
+            <!-- 시각화 및 결과 패널 -->
+            <div class="lg:col-span-2 flex flex-col gap-4">
+                
+                <!-- 1. 순차 탐색 -->
+                <div id="panel-seq" class="cyber-card algo-panel p-5">
+                    <div class="flex justify-between items-center mb-3 border-b border-slate-100 pb-2">
+                        <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                            <span class="text-2xl">🚶</span> 1. 순차 탐색 (Sequential)
+                        </h3>
+                        <div class="flex items-center gap-2">
+                            <button id="btn-skip-seq" onclick="skipSequential()" disabled class="hidden text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-600 border border-amber-300 hover:bg-amber-200 transition-all">⏩ 스킵</button>
+                            <div class="text-sm font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
+                                시도: <span id="count-seq" class="text-blue-600 text-lg">0</span>회
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3">1부터 끝까지 하나씩 차례대로 묻습니다. (예: 1이야? 2야? 3이야? ...)</p>
+                    <div class="flex items-center gap-4">
+                        <div id="box-seq" class="number-box">?</div>
+                        <div class="flex-1">
+                            <div id="log-seq" class="text-sm font-bold text-slate-400 mb-1 h-5 overflow-hidden">대기중...</div>
+                            <div class="bar-container">
+                                <div id="bar-seq" class="bar-fill bg-blue-400" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 이진 탐색 -->
+                <div id="panel-bin" class="cyber-card algo-panel p-5">
+                    <div class="flex justify-between items-center mb-3 border-b border-slate-100 pb-2">
+                        <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                            <span class="text-2xl">✂️</span> 2. 이진 탐색 (Binary Search)
+                        </h3>
+                        <div class="text-sm font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
+                            시도: <span id="count-bin" class="text-emerald-600 text-lg">0</span>회
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3">항상 남은 범위의 <strong>절반(중간값)</strong>을 부르고 Up/Down 힌트를 받아 절반을 버립니다.</p>
+                    <div class="flex items-center gap-4">
+                        <div id="box-bin" class="number-box border-emerald-200 bg-emerald-50 text-emerald-700">?</div>
+                        <div class="flex-1">
+                            <div class="flex justify-between text-[10px] font-bold text-slate-400 mb-1">
+                                <span>탐색 범위 (Range)</span>
+                                <span id="range-bin">[1 ~ 100]</span>
+                            </div>
+                            <div id="log-bin" class="text-sm font-bold text-slate-400 mb-1 h-5 overflow-hidden">대기중...</div>
+                            <div class="bar-container">
+                                <div id="bar-bin" class="bar-fill bg-emerald-400" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 수직선 시각화 영역 -->
+                    <div id="bin-numberline-wrap" class="hidden">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">탐색 범위 변화 (Number Line)</div>
+                            <button onclick="openNLModal()" id="btn-nl-expand" class="flex items-center gap-1 text-[11px] font-bold text-slate-400 hover:text-blue-500 border border-slate-200 hover:border-blue-300 bg-white rounded-lg px-2 py-1 transition-all">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M3 3h5v2H5v3H3V3zm9 0h5v5h-2V5h-3V3zM3 12h2v3h3v2H3v-5zm12 3h-3v2h5v-5h-2v3z"/></svg>
+                                확대 보기
+                            </button>
+                        </div>
+                        <div id="bin-numberline-rows"></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- 결과 요약 보드 -->
+        <div id="result-board" class="hidden cyber-card p-8 bg-gradient-to-br from-slate-800 to-slate-900 text-white text-center border-2 border-amber-400 shadow-2xl relative overflow-hidden">
+            <div class="absolute -right-10 -top-10 text-9xl opacity-10">🏆</div>
+            <h2 class="text-3xl font-extrabold text-amber-400 mb-2">분석 결과 보고서</h2>
+            <p class="text-slate-300 mb-6">최댓값 <span id="res-max" class="font-bold text-white">60</span>, 목표 숫자 <span id="res-target" class="font-bold text-amber-300 text-2xl">??</span></p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-xl mx-auto">
+                <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-600">
+                    <div class="text-slate-400 text-sm font-bold mb-1">🚶 순차 탐색</div>
+                    <div class="text-3xl font-bold text-blue-400"><span id="res-seq">0</span>회</div>
+                </div>
+                <div class="bg-slate-800/50 p-4 rounded-xl border border-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+                    <div class="text-emerald-300 text-sm font-bold mb-1 flex items-center justify-center gap-1"><span>⭐</span> 이진 탐색</div>
+                    <div class="text-3xl font-bold text-emerald-400"><span id="res-bin">0</span>회</div>
+                </div>
+            </div>
+            <p id="res-feedback" class="mt-6 text-sm text-amber-200 font-medium"></p>
+        </div>
+
+    </div>
+
+    <!-- 확대 모달 -->
+    <div id="nl-modal" class="fixed inset-0 z-50 hidden items-center justify-center" style="background:rgba(15,23,42,0.75); backdrop-filter:blur(4px);">
+        <div class="bg-white flex flex-col w-full h-full">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50" style="flex-shrink:0;">
+                <div>
+                    <h3 class="font-extrabold text-slate-800 text-lg">탐색 범위 변화</h3>
+                    <p class="text-xs text-slate-400 font-medium mt-0.5">이진 탐색이 범위를 좁혀가는 과정</p>
+                </div>
+                <button onclick="closeNLModal()" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 font-bold text-lg transition-colors">✕</button>
+            </div>
+            <div id="nl-modal-body" class="px-10 py-4" style="flex:1 1 auto; overflow:hidden; display:flex; flex-direction:column; justify-content:space-evenly;">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let MAX_VAL = 100;
+        let targetNumber = 0;
+        let isRunning = false;
+        let speedMs = 500;
+        const nlSteps = [];
+
+        const btnStart = document.getElementById('btn-start');
+        const speedSlider = document.getElementById('speed-slider');
+        const targetInput = document.getElementById('target-input');
+        const inputError = document.getElementById('input-error');
+
+        const state = {
+            seq: { count: 0, done: false, logEl: document.getElementById('log-seq'), boxEl: document.getElementById('box-seq'), barEl: document.getElementById('bar-seq'), countEl: document.getElementById('count-seq'), panel: document.getElementById('panel-seq') },
+            bin: { count: 0, done: false, low: 1, high: 100, logEl: document.getElementById('log-bin'), boxEl: document.getElementById('box-bin'), barEl: document.getElementById('bar-bin'), countEl: document.getElementById('count-bin'), rangeEl: document.getElementById('range-bin'), panel: document.getElementById('panel-bin') }
+        };
+
+        function setMaxValue(val) {
+            if(isRunning) return;
+            MAX_VAL = val;
+            document.querySelectorAll('.max-btn').forEach(btn => {
+                btn.className = 'max-btn flex-1 py-2 bg-white border border-slate-300 rounded-lg font-bold text-slate-600 hover:bg-slate-100';
+            });
+            document.getElementById(`btn-max-${val}`).className = 'max-btn flex-1 py-2 bg-blue-500 border border-blue-600 rounded-lg font-bold text-white shadow-sm';
+            document.getElementById('hint-max').innerText = val;
+            state.bin.rangeEl.innerText = `[1 ~ ${MAX_VAL}]`;
+            if(targetInput.value && parseInt(targetInput.value) > MAX_VAL) {
+                targetInput.value = '';
+                showError('');
+            }
+            resetPanels();
+        }
+
+        function onTargetInput() {
+            showError('');
+            targetInput.classList.remove('error');
+            resetPanels();
+            document.getElementById('result-board').classList.add('hidden');
+        }
+
+        function showError(msg) {
+            if(msg) {
+                inputError.innerText = msg;
+                inputError.classList.remove('hidden');
+            } else {
+                inputError.innerText = '';
+                inputError.classList.add('hidden');
+            }
+        }
+
+        function validateAndGetTarget() {
+            const raw = targetInput.value.trim();
+            if (!raw) {
+                // 빈 입력 → 범위 내 랜덤값
+                return Math.floor(Math.random() * MAX_VAL) + 1;
+            }
+            const val = parseInt(raw);
+            if(isNaN(val)) {
+                targetInput.classList.add('error');
+                showError('숫자를 입력해주세요!');
+                return null;
+            }
+            if(val < 1 || val > MAX_VAL) {
+                targetInput.classList.add('error');
+                showError(`1 ~ ${MAX_VAL} 사이 숫자만 가능합니다.`);
+                return null;
+            }
+            return val;
+        }
+
+        function resetPanels() {
+            ['seq', 'bin'].forEach(type => {
+                state[type].count = 0;
+                state[type].done = false;
+                state[type].countEl.innerText = '0';
+                state[type].barEl.style.width = '0%';
+                state[type].barEl.innerText = '';
+                state[type].logEl.innerText = '대기중...';
+                state[type].logEl.className = 'text-sm font-bold text-slate-400 mb-1 h-5 overflow-hidden';
+                state[type].panel.classList.remove('active');
+                state[type].boxEl.innerText = '?';
+            });
+            state.seq.boxEl.className = 'number-box';
+            state.bin.boxEl.className = 'number-box border-emerald-200 bg-emerald-50 text-emerald-700';
+            state.bin.low = 1;
+            state.bin.high = MAX_VAL;
+            state.bin.rangeEl.innerText = `[1 ~ ${MAX_VAL}]`;
+
+            // 수직선 초기화
+            const nlWrap = document.getElementById('bin-numberline-wrap');
+            const nlRows = document.getElementById('bin-numberline-rows');
+            nlWrap.classList.add('hidden');
+            nlRows.innerHTML = '';
+            nlSteps.length = 0;
+        }
+
+        // ── 수직선 행 추가 함수 ──
+        function addNumberLineRow(low, high, mid, found) {
+            const nlWrap = document.getElementById('bin-numberline-wrap');
+            const nlRows = document.getElementById('bin-numberline-rows');
+            nlWrap.classList.remove('hidden');
+
+            const stepNum = document.querySelectorAll('.nl-row').length + 1;
+            const isFirst = (stepNum === 1);
+            const total = MAX_VAL;
+
+            const toPercent = v => ((v - 1) / (total - 1)) * 100;
+            const lowPct  = toPercent(low);
+            const highPct = toPercent(high);
+            const midPct  = toPercent(mid);
+
+            const row = document.createElement('div');
+            row.className = 'nl-row';
+            row.style.animationDelay = '0ms';
+
+            const midText  = `${mid}`;
+            const midClass = found ? 'found' : '';
+            const stepLabel = found ? '완료' : stepNum;
+
+            const lowEqMid  = (low === mid);
+            const highEqMid = (high === mid);
+            const lowEqHigh = (low === high);
+
+            const lowTickClass = lowEqMid ? 'nl-tick low below' : 'nl-tick low';
+            const highTickHtml = lowEqHigh
+                ? ''
+                : `<div class="${highEqMid ? 'nl-tick high below' : 'nl-tick high'}" style="left:${highPct}%">${high}</div>`;
+
+            const endLabelStyle = isFirst ? '' : 'visibility:hidden;';
+
+            row.innerHTML = `
+                <span class="nl-step-badge">${stepLabel}</span>
+                <span class="nl-end-label" style="${endLabelStyle}">1</span>
+                <div class="nl-track" style="margin-top: 22px; margin-bottom: 22px;">
+                    <div class="nl-active-range ${midClass}"
+                         style="left:${lowPct}%; width:${Math.max(highPct - lowPct, 0)}%"></div>
+                    <div class="${lowTickClass}" style="left:${lowPct}%">${low}</div>
+                    ${highTickHtml}
+                    <div class="nl-mid-marker" style="left:${midPct}%">
+                        <span class="nl-mid-label ${midClass}">${midText}</span>
+                        <span class="nl-mid-arrow ${midClass}"></span>
+                    </div>
+                </div>
+                <span class="nl-end-label" style="${endLabelStyle}">${MAX_VAL}</span>
+            `;
+
+            nlRows.appendChild(row);
+            recordNLStep(low, high, mid, found);
+
+            // DOM 렌더 후 low/high 겹침 감지 → 1px 이상 겹치면 high를 20px 더 아래로
+            requestAnimationFrame(() => {
+                const lowEl  = row.querySelector('.nl-tick.low');
+                const highEl = row.querySelector('.nl-tick.high');
+                if (!lowEl || !highEl) return;
+
+                const lowRect  = lowEl.getBoundingClientRect();
+                const highRect = highEl.getBoundingClientRect();
+                const overlap  = lowRect.right - highRect.left;
+
+                if (overlap > 0) {
+                    const currentBottom = parseFloat(highEl.style.bottom) || 20;
+                    highEl.style.bottom = `${currentBottom + 20}px`;
+                }
+            });
+
+            nlWrap.scrollTop = nlWrap.scrollHeight;
+        }
+
+        function updateSpeed() {
+            const val = parseInt(speedSlider.value);
+            speedMs = 1100 - (val * 100);
+        }
+
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+        function updateBar(type, count) {
+            const maxCounts = { seq: MAX_VAL, bin: Math.ceil(Math.log2(MAX_VAL)) + 1 };
+            const percent = Math.min((count / maxCounts[type]) * 100, 100);
+            state[type].barEl.style.width = `${percent}%`;
+        }
+
+        function setSuccess(type, boxEl) {
+            state[type].done = true;
+            boxEl.className = 'number-box success';
+            state[type].logEl.innerHTML = `<span class="text-emerald-500">🎉 정답입니다! (${state[type].count}회)</span>`;
+        }
+
+        function setFeedback(type, isUp, guess) {
+            const word = isUp
+                ? `<span class="text-rose-500 font-extrabold">UP⬆️</span>`
+                : `<span class="text-blue-500 font-extrabold">DOWN⬇️</span>`;
+            state[type].logEl.innerHTML = `${guess}보다 ${word}`;
+        }
+
+        async function startAllAlgorithms() {
+            if(isRunning) return;
+            updateSpeed();
+
+            const target = validateAndGetTarget();
+            if(target === null) return;
+            targetNumber = target;
+
+            document.getElementById('result-board').classList.add('hidden');
+            resetPanels();
+
+            isRunning = true;
+            btnStart.disabled = true;
+            targetInput.disabled = true;
+
+            // 1. 순차 탐색
+            btnStart.innerHTML = `<span class="animate-spin">⏳</span> 1. 순차 탐색 진행 중...`;
+            state.seq.panel.classList.add('active');
+            await runSequential();
+            state.seq.panel.classList.remove('active');
+            await sleep(500);
+
+            // 2. 이진 탐색
+            btnStart.innerHTML = `<span class="animate-spin">⏳</span> 2. 이진 탐색 진행 중...`;
+            state.bin.panel.classList.add('active');
+            await runBinarySearch();
+            state.bin.panel.classList.remove('active');
+
+            isRunning = false;
+            btnStart.disabled = false;
+            btnStart.innerHTML = `<span>▶️</span> 다시 대결하기`;
+            targetInput.disabled = false;
+
+            showResultBoard();
+        }
+
+        let seqSkipRequested = false;
+
+        function skipSequential() {
+            seqSkipRequested = true;
+        }
+
+        async function runSequential() {
+            seqSkipRequested = false;
+            const btnSkip = document.getElementById('btn-skip-seq');
+            btnSkip.classList.remove('hidden');
+            btnSkip.disabled = false;
+
+            for(let guess = 1; guess <= MAX_VAL; guess++) {
+                if(state.seq.done) break;
+
+                // 스킵 요청 시 즉시 완료
+                if(seqSkipRequested) {
+                    state.seq.count = targetNumber;
+                    state.seq.countEl.innerText = state.seq.count;
+                    state.seq.boxEl.innerText = targetNumber;
+                    updateBar('seq', state.seq.count);
+                    setSuccess('seq', state.seq.boxEl);
+                    break;
+                }
+
+                state.seq.count++;
+                state.seq.countEl.innerText = state.seq.count;
+                state.seq.boxEl.innerText = guess;
+                state.seq.boxEl.classList.add('guessing');
+                updateBar('seq', state.seq.count);
+                await sleep(speedMs);
+
+                if (guess === targetNumber) {
+                    setSuccess('seq', state.seq.boxEl);
+                    break;
+                } else {
+                    setFeedback('seq', guess < targetNumber, guess);
+                    state.seq.boxEl.classList.remove('guessing');
+                    state.seq.boxEl.classList.add('eliminated');
+                    await sleep(speedMs / 2);
+                    state.seq.boxEl.classList.remove('eliminated');
+                }
+            }
+
+            btnSkip.disabled = true;
+            btnSkip.classList.add('hidden');
+        }
+
+        async function runBinarySearch() {
+            while(!state.bin.done && state.bin.low <= state.bin.high) {
+                state.bin.count++;
+                state.bin.countEl.innerText = state.bin.count;
+                let guess = Math.floor((state.bin.low + state.bin.high) / 2);
+                state.bin.boxEl.innerText = guess;
+                state.bin.boxEl.classList.add('guessing');
+                updateBar('bin', state.bin.count);
+                await sleep(speedMs);
+
+                if (guess === targetNumber) {
+                    setSuccess('bin', state.bin.boxEl);
+                    state.bin.rangeEl.innerText = `[정답: ${guess}]`;
+                    addNumberLineRow(state.bin.low, state.bin.high, guess, false);
+                    await sleep(speedMs / 2);
+                    addNumberLineRow(guess, guess, guess, true);
+                    break;
+                } else {
+                    let isUp = guess < targetNumber;
+                    setFeedback('bin', isUp, guess);
+                    addNumberLineRow(state.bin.low, state.bin.high, guess, false);
+                    if(isUp) state.bin.low = guess + 1;
+                    else state.bin.high = guess - 1;
+                    state.bin.rangeEl.innerText = `[${state.bin.low} ~ ${state.bin.high}]`;
+                    state.bin.boxEl.classList.remove('guessing');
+                    state.bin.boxEl.classList.add('eliminated');
+                    await sleep(speedMs / 2);
+                    state.bin.boxEl.classList.remove('eliminated');
+                }
+            }
+        }
+
+        function showResultBoard() {
+            document.getElementById('res-max').innerText = MAX_VAL;
+            document.getElementById('res-target').innerText = targetNumber;
+            document.getElementById('res-seq').innerText = state.seq.count;
+            document.getElementById('res-bin').innerText = state.bin.count;
+
+            const feedbackEl = document.getElementById('res-feedback');
+            const seqCount = state.seq.count;
+            const binCount = state.bin.count;
+            const maxGuarantee = Math.ceil(Math.log2(MAX_VAL)) + 1;
+
+            if(binCount < seqCount) {
+                feedbackEl.innerHTML = `💡 이진 탐색이 순차 탐색보다 <b>${seqCount - binCount}회</b> 적게 시도했습니다! 범위가 <b>${MAX_VAL}</b>일 때, 이진 탐색은 최악의 경우에도 <b>${maxGuarantee}번</b> 이내에 반드시 정답을 찾습니다.`;
+            } else if(binCount === seqCount) {
+                feedbackEl.innerHTML = `💡 이번엔 두 알고리즘이 같은 횟수(<b>${binCount}회</b>)로 찾았네요! 숫자가 앞쪽에 있을수록 순차 탐색에 유리합니다. 하지만 이진 탐색은 최악의 경우에도 <b>${maxGuarantee}번</b>을 보장합니다.`;
+            } else {
+                feedbackEl.innerHTML = `💡 정답이 앞쪽에 있어 순차 탐색이 더 빠른 경우입니다! 하지만 숫자가 커질수록 이진 탐색의 위력이 드러납니다. 범위 <b>${MAX_VAL}</b>에서도 이진 탐색은 최대 <b>${maxGuarantee}번</b>이면 충분합니다.`;
+            }
+
+            const board = document.getElementById('result-board');
+            board.classList.remove('hidden');
+            board.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+
+        speedSlider.addEventListener('input', updateSpeed);
+
+        // ── 확대 모달 ──
+        // 각 스텝의 데이터를 저장해두고 모달에서 크게 재렌더링
+
+        function recordNLStep(low, high, mid, found) {
+            nlSteps.push({ low, high, mid, found });
+        }
+
+        function renderNLRow(container, stepNum, low, high, mid, found, scale, rowMbOverride) {
+            const isFirst = (stepNum === 1);
+            const total = MAX_VAL;
+            const toPercent = v => ((v - 1) / (total - 1)) * 100;
+            const lowPct  = toPercent(low);
+            const highPct = toPercent(high);
+            const midPct  = toPercent(mid);
+
+            const midText  = `${mid}`;
+            const midClass = found ? 'found' : '';
+            const stepLabel = found ? '완료' : stepNum;
+            const lowEqMid  = (low === mid);
+            const highEqMid = (high === mid);
+            const lowEqHigh = (low === high);
+
+            const lowTickClass = lowEqMid ? 'nl-tick low below' : 'nl-tick low';
+
+            const fs   = scale === 2 ? '1.05rem' : '0.63rem';   // tick 크기 복원
+            const fsM  = scale === 2 ? '1.12rem'  : '0.6825rem';
+            const fsB  = scale === 2 ? '1.4rem'   : '0.975rem';
+            const fsE  = scale === 2 ? '1.4rem'   : '0.975rem';
+            const trackH  = scale === 2 ? '12px' : '6px';
+            const mtTop   = scale === 2 ? '30px' : '20px';
+            const mbBot   = scale === 2 ? '20px' : '22px';
+            const arrowB  = scale === 2 ? '8px'  : '5px';
+            const arrowS  = scale === 2 ? '7px'  : '4px';
+            const tickBot   = scale === 2 ? '-18px' : '-20px';
+            const markerTop = scale === 2 ? '-32px' : '-20px';
+            const rowMb     = rowMbOverride != null ? rowMbOverride : (scale === 2 ? '3.2rem' : '1.6rem');
+            const endVis    = isFirst ? 'visible' : 'hidden';
+
+            const row = document.createElement('div');
+            row.className = 'nl-row';
+            row.style.cssText = `opacity:1; transform:none; animation:none; margin-bottom:${rowMb}; display:flex; align-items:center; gap:0.5rem;`;
+
+            row.innerHTML = `
+                <span style="font-family:'Fira Code',monospace; font-size:${fsB}; font-weight:700; color:#0f172a; min-width:${scale===2?'2.2rem':'1.4rem'}; text-align:right;">${stepLabel}</span>
+                <span style="font-family:'Fira Code',monospace; font-size:${fsE}; font-weight:700; color:#94a3b8; white-space:nowrap; visibility:${endVis};">1</span>
+                <div style="position:relative; flex:1; height:${trackH}; background:#e2e8f0; border-radius:${scale===2?'6px':'3px'}; margin-top:${mtTop}; margin-bottom:${mbBot};">
+                    <div style="position:absolute;top:0;height:100%;background:${found?'#6ee7b7':'#a5b4fc'};border-radius:inherit;left:${lowPct}%;width:${Math.max(highPct-lowPct,0)}%;"></div>
+                    <div class="${lowTickClass}" style="left:${lowPct}%; font-size:${fs}; top:auto; bottom:${tickBot};">${low}</div>
+                    ${lowEqHigh ? '' : `<div class="${highEqMid?'nl-tick high below':'nl-tick high'}" style="left:${highPct}%; font-size:${fs}; top:auto; bottom:${tickBot};">${high}</div>`}
+                    <div style="position:absolute; top:${markerTop}; left:${midPct}%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center;">
+                        <span style="font-family:'Fira Code',monospace; font-size:${fsM}; font-weight:800; color:${found?'#059669':'#f59e0b'}; background:${found?'#d1fae5':'#fef3c7'}; border:1px solid ${found?'#10b981':'#f59e0b'}; border-radius:4px; padding:0 ${scale===2?'4px':'3px'}; line-height:1.4; white-space:nowrap;">${midText}</span>
+                        <span style="width:0;height:0;border-left:${arrowS} solid transparent;border-right:${arrowS} solid transparent;border-top:${arrowB} solid ${found?'#10b981':'#f59e0b'};"></span>
+                    </div>
+                </div>
+                <span style="font-family:'Fira Code',monospace; font-size:${fsE}; font-weight:700; color:#94a3b8; white-space:nowrap; visibility:${endVis};">${MAX_VAL}</span>
+            `;
+            container.appendChild(row);
+
+            // 겹침 감지: 1px 이상 겹치면 high를 20px 더 아래로
+            requestAnimationFrame(() => {
+                const lowEl  = row.querySelector('.nl-tick.low');
+                const highEl = row.querySelector('.nl-tick.high');
+                if (!lowEl || !highEl) return;
+                const lowRect  = lowEl.getBoundingClientRect();
+                const highRect = highEl.getBoundingClientRect();
+                const overlap  = lowRect.right - highRect.left;
+                if (overlap > 0) {
+                    const currentBottom = parseFloat(highEl.style.bottom) || (scale === 2 ? 30 : 20);
+                    highEl.style.bottom = `${currentBottom + 20}px`;
+                }
+            });
+        }
+
+        function openNLModal() {
+            const body = document.getElementById('nl-modal-body');
+            body.innerHTML = '';
+            const modal = document.getElementById('nl-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            // 모달이 열린 후 실제 body 높이를 측정해 행 간격 계산
+            requestAnimationFrame(() => {
+                const totalSteps = nlSteps.length;
+                if (totalSteps === 0) return;
+
+                // 헤더 높이를 제외한 body 가용 높이
+                const bodyH = body.clientHeight;
+                // 각 행의 track 고정 높이(12px) + 위아래 margin(30+20) + 눈금 공간(약 30px) ≈ 92px
+                const rowFixedH = 92;
+                // 남은 공간을 행 수-1 간격으로 균등 분배
+                const gaps = Math.max(totalSteps - 1, 1);
+                const extraPerGap = Math.max((bodyH - rowFixedH * totalSteps) / gaps, 4);
+                const rowMbPx = Math.min(extraPerGap, 80); // 최대 80px 캡
+
+                nlSteps.forEach((s, i) => {
+                    const isLast = (i === totalSteps - 1);
+                    renderNLRow(body, i + 1, s.low, s.high, s.mid, s.found, 2, isLast ? '0px' : `${rowMbPx}px`);
+                });
+            });
+        }
+
+        function closeNLModal() {
+            const modal = document.getElementById('nl-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('nl-modal').addEventListener('click', function(e) {
+            if(e.target === this) closeNLModal();
+        });
+    </script>
+</body>
+</html>
